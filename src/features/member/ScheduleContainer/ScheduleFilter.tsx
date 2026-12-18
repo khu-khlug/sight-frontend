@@ -5,7 +5,7 @@ import styles from "./ScheduleFilter.module.css";
 
 const CATEGORIES: { code: string; label: string }[] = [
   { code: "CLUB", label: "동아리" },
-  { code: "BIG_SEMINAR", label: "총회" },
+  { code: "SEMINAR", label: "총회" },
   { code: "ACADEMIC", label: "학사" },
   { code: "EXTERNAL", label: "외부" },
   { code: "GROUP_ACTIVITY", label: "그룹활동" },

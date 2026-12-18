@@ -24,6 +24,8 @@ import styles from "./style.module.css";
 
 // ── QR 팝업 ──────────────────────────────────────────────────────────────────
 
+const QR_IMAGE_SIZE = 240;
+
 function QrModal({
   schedule,
   onClose,
@@ -31,23 +33,47 @@ function QrModal({
   schedule: CurrentSchedule;
   onClose: () => void;
 }) {
-  const rendered = useRef(false);
+  const attendanceUrl = `${window.location.origin}/attendance/${schedule.id}?code=${encodeURIComponent(schedule.checkCode)}`;
+  const [qrImage, setQrImage] = useState<{ attendanceUrl: string; src: string | null } | null>(null);
 
-  const renderQr = (el: HTMLCanvasElement | null) => {
-    if (!el || rendered.current) return;
-    rendered.current = true;
-    const url = `${window.location.origin}/attendance/${schedule.id}?code=${schedule.checkCode}`;
-    QRCode.toCanvas(el, url, { width: 240, margin: 2 });
-  };
+  useEffect(() => {
+    let cancelled = false;
+
+    QRCode.toDataURL(attendanceUrl, { width: QR_IMAGE_SIZE, margin: 2 })
+      .then((src) => {
+        if (!cancelled) setQrImage({ attendanceUrl, src });
+      })
+      .catch(() => {
+        if (!cancelled) setQrImage({ attendanceUrl, src: null });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attendanceUrl]);
+
+  const currentQrImage = qrImage?.attendanceUrl === attendanceUrl ? qrImage : null;
 
   return (
     <div className={styles["modal-overlay"]} onClick={onClose}>
       <div className={styles["modal-box"]} onClick={(e) => e.stopPropagation()}>
         <div className={styles["modal-title"]}>{schedule.title}</div>
         <div className={styles["modal-code"]}>{schedule.checkCode}</div>
-        <canvas ref={renderQr} />
-        <div className={styles["modal-hint"]}>
-          이미지를 꾹 눌러 저장하거나 스크린샷으로 공유하세요
+        {currentQrImage?.src && (
+          <img
+            className={styles["modal-qr-image"]}
+            src={currentQrImage.src}
+            alt="출석 QR 코드"
+            width={QR_IMAGE_SIZE}
+            height={QR_IMAGE_SIZE}
+          />
+        )}
+        <div className={styles["modal-hint"]} role="status">
+          {currentQrImage === null
+            ? "출석 QR 코드를 생성하는 중입니다."
+            : currentQrImage.src
+              ? "이미지를 꾹 눌러 저장하거나 스크린샷으로 공유하세요"
+              : "출석 QR 코드를 생성하지 못했습니다."}
         </div>
         <Button variant="neutral" onClick={onClose} style={{ width: "100%" }}>
           닫기

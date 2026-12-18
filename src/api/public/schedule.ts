@@ -55,7 +55,7 @@ export type GetScheduleResponseDto = {
   groupTitle: string | null;
   createdAt: string;
   updatedAt: string;
-  // BIG_SEMINAR 카테고리에 한해 포함
+  // 세미나 부가 정보가 포함된 응답에서 제공
   isSummerSeason?: boolean;
   isSpeakAfter?: boolean;
 };

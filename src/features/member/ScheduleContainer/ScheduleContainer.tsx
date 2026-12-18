@@ -11,7 +11,7 @@ import { useSchedules } from "./useSchedules";
 import type { GetScheduleResponseDto } from "../../../api/public/schedule";
 import styles from "./ScheduleContainer.module.css";
 
-const ALL_CATEGORIES = ["CLUB", "ACADEMIC", "EXTERNAL", "MANAGEMENT", "GROUP_ACTIVITY", "BIG_SEMINAR", "AFTERPARTY", "OTHER"];
+const ALL_CATEGORIES = ["CLUB", "ACADEMIC", "EXTERNAL", "MANAGEMENT", "GROUP_ACTIVITY", "SEMINAR", "AFTERPARTY", "OTHER"];
 const SELECTABLE_ROOM_IDS = ["405", "406", "410"];
 
 type Props = {
