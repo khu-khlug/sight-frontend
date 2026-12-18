@@ -16,7 +16,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 36px 1fr;
+  grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
   gap: 8px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -73,6 +73,8 @@
   font-size: 12px;
   font-weight: 600;
   color: #334155;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* 선택 가능한 방 — ON 상태 */

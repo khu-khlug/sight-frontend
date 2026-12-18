@@ -4,7 +4,7 @@ export const CATEGORY_COLOR: Record<string, string> = {
   EXTERNAL: "#ea33bc",
   MANAGEMENT: "#9333ea",
   GROUP_ACTIVITY: "#16a34a",
-  BIG_SEMINAR: "#005a8c",
+  SEMINAR: "#005a8c",
   AFTERPARTY: "#ca8a04",
   OTHER: "#6b7280",
 };

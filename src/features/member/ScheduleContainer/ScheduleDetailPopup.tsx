@@ -16,7 +16,7 @@ const CATEGORY_COLOR: Record<string, string> = {
   EXTERNAL: "purple",
   MANAGEMENT: "green",
   GROUP_ACTIVITY: "orange",
-  BIG_SEMINAR: "blue",
+  SEMINAR: "blue",
   AFTERPARTY: "yellow",
   OTHER: "gray",
 };
@@ -27,7 +27,7 @@ const CATEGORY_LABEL: Record<string, string> = {
   EXTERNAL: "외부",
   MANAGEMENT: "운영",
   GROUP_ACTIVITY: "그룹활동",
-  BIG_SEMINAR: "총회",
+  SEMINAR: "총회",
   AFTERPARTY: "뒷풀이",
   OTHER: "기타",
 };
@@ -63,7 +63,7 @@ export default function ScheduleDetailPopup({ schedule, onClose, onDelete, onEdi
     if (!confirmDelete) { setConfirmDelete(true); return; }
     setDeleting(true);
     try {
-      if (schedule.category === "BIG_SEMINAR") {
+      if (schedule.category === "SEMINAR") {
         await SchedulePublicApi.deleteBigSeminarSchedule(schedule.id);
       } else if (schedule.category === "GROUP_ACTIVITY") {
         await SchedulePublicApi.deleteGroupActivitySchedule(schedule.id);

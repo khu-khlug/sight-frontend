@@ -45,7 +45,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -167,12 +167,48 @@
 }
 
 @media screen and (max-width: 767px) {
-  .weekly {
-    overflow-x: auto;
+  .header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .weekLabel {
+    min-width: 0;
   }
 
   .grid {
-    grid-template-columns: repeat(7, 72px);
-    min-width: 504px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    animation: none;
+  }
+
+  .dayCol {
+    min-height: 0;
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .dayHeader {
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .scheduleBlock {
+    font-size: 13px;
+    padding: 8px;
+  }
+
+  .scheduleTime {
+    font-size: 11px;
+  }
+
+  .scheduleTitle {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .empty {
+    text-align: left;
+    padding: 0;
   }
 }

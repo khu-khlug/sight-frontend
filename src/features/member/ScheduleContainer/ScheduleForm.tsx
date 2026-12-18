@@ -12,7 +12,7 @@ const MANAGER_CATEGORIES = [
   { code: "EXTERNAL", label: "외부" },
   { code: "MANAGEMENT", label: "운영" },
   { code: "GROUP_ACTIVITY", label: "그룹활동" },
-  { code: "BIG_SEMINAR", label: "총회" },
+  { code: "SEMINAR", label: "총회" },
   { code: "AFTERPARTY", label: "뒷풀이" },
   { code: "OTHER", label: "기타" },
 ];
@@ -45,7 +45,7 @@ const EXPOINT_DEFAULTS: Record<string, string> = {
   CLUB: "60",
   MANAGEMENT: "60",
   EXTERNAL: "60",
-  BIG_SEMINAR: "80",
+  SEMINAR: "80",
   AFTERPARTY: "40",
 };
 
@@ -100,7 +100,7 @@ export default function ScheduleForm({
 
   const effectiveCategory = isEditMode ? category : (isManager ? category : "GROUP_ACTIVITY");
   const isOther = location === "기타";
-  const isBigSeminar = effectiveCategory === "BIG_SEMINAR";
+  const isBigSeminar = effectiveCategory === "SEMINAR";
   const isGroupActivity = effectiveCategory === "GROUP_ACTIVITY";
 
   const expointPlaceholder = EXPOINT_DEFAULTS[effectiveCategory] ?? "";
@@ -188,7 +188,7 @@ export default function ScheduleForm({
               onChange={(e) => {
                 const next = e.target.value;
                 setCategory(next);
-                if (next !== "BIG_SEMINAR") {
+                if (next !== "SEMINAR") {
                   setIsSummerSeason("");
                   setIsSpeakAfter("");
                 }
@@ -206,7 +206,7 @@ export default function ScheduleForm({
                 const next = e.target.value;
                 setCategory(next);
                 setGenerateCheckCode(next in EXPOINT_DEFAULTS);
-                if (next !== "BIG_SEMINAR") {
+                if (next !== "SEMINAR") {
                   setIsSummerSeason("");
                   setIsSpeakAfter("");
                 }

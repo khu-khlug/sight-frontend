@@ -59,6 +59,13 @@
   margin-bottom: 16px;
 }
 
+.modal-qr-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
 .modal-hint {
   font-size: 0.75rem;
   color: #9ca3af;
