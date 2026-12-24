@@ -64,6 +64,7 @@ button.menuButton:hover {
 
 button.menuButton:focus-visible,
 .statusAction:focus-visible,
+.settingAction:focus-visible,
 .footer button:focus-visible,
 .toggle button:focus-visible {
   outline: 2px solid var(--main-color);
@@ -133,6 +134,9 @@ button.menuButton:focus-visible,
   padding-top: 6px;
   overflow-wrap: break-word;
   font-size: var(--chakra-font-sizes-sm);
+}
+
+.settingLabel[tabindex] {
   cursor: help;
 }
 
@@ -140,6 +144,21 @@ button.menuButton:focus-visible,
   display: inline-block;
   vertical-align: -2px;
   color: var(--chakra-colors-gray-400);
+}
+
+.settingAction {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: var(--chakra-font-sizes-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settingAction:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .statusAction {

@@ -11,6 +11,7 @@ import InfraBluePage from "./pages/manage/infraBlue";
 import ManageMemberPage from "./pages/manage/member";
 import DiscordRolePage from "./pages/manage/discord-role";
 import IntegrateDiscordPage from "./pages/member/integrate-discord";
+import IntegrateGithubPage from "./pages/member/integrate-github";
 import FinancePage from "./pages/finance";
 import GroupMatchingPage from "./pages/member/group-matching";
 import GroupMatchingManagementPage from "./pages/manage/group-matching";
@@ -47,6 +48,7 @@ function App() {
             path="/member/integrate-discord"
             element={<IntegrateDiscordPage />}
           />
+          <Route path="/member/integrate-github" element={<IntegrateGithubPage />} />
           <Route path="/dev/group/:groupId" element={<GroupDetailPage />} />
         </Route>
         <Route path="/group-matching" element={<GroupMatchingPage />} />

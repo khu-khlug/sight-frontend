@@ -63,6 +63,20 @@ export type UpdateUserPreferenceRequestDto = {
   usePersonalGithubUsage: boolean;
 };
 
+export type GetUserPreferenceResponseDto = UpdateUserPreferenceRequestDto & {
+  githubConnected: boolean;
+};
+
+const createGithubAuthorizationUrl = async (): Promise<string> => {
+  const response = await apiV2Client.post<{ url: string }>("/users/@me/github-integration/issue-url");
+  return response.data.url;
+};
+
+const disconnectGithubIntegration = async (): Promise<"pending" | "complete"> => {
+  const response = await apiV2Client.delete("/users/@me/github-integration");
+  return response.status === 202 ? "pending" : "complete";
+};
+
 const updatePreference = async (input: UpdateUserPreferenceRequestDto): Promise<void> => {
   await apiV2Client.patch("/users/@me/preference", input);
 };
@@ -78,5 +92,7 @@ export const UserPublicApi = {
   disconnectDiscordIntegration,
   checkFirstTodayLogin,
   updatePreference,
-  getPreference: async (): Promise<UpdateUserPreferenceRequestDto> => (await apiV2Client.get<UpdateUserPreferenceRequestDto>("/users/@me/preference")).data,
+  createGithubAuthorizationUrl,
+  disconnectGithubIntegration,
+  getPreference: async (): Promise<GetUserPreferenceResponseDto> => (await apiV2Client.get<GetUserPreferenceResponseDto>("/users/@me/preference")).data,
 };

@@ -1,10 +1,11 @@
 import { GroupSettingsApi } from "../../../../../api/public/group/GroupSettingsApi";
-import { UserPublicApi } from "../../../../../api/public/user";
+import { UserPublicApi, type GetUserPreferenceResponseDto } from "../../../../../api/public/user";
 import { useGroupAction } from "../../../../../hooks/group/useGroupAction";
 import { useUnsavedChangesBeforeUnload } from "../../../../../hooks/browser/useUnsavedChangesBeforeUnload";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "../../../../../hooks/user/useCurrentUser";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
 import { BookOpen, Circle, CircleHelp, LogOut, RefreshCw, Settings2, ShieldAlert, SquarePen, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -12,6 +13,7 @@ import type { LucideIcon } from "lucide-react";
 import AppTooltip from "../../../../../components/AppTooltip";
 import { GroupCategory, GroupStatus } from "../../../../../constant";
 import { extractErrorMessage } from "../../../../../util/extractErrorMessage";
+import { rememberGithubConnection } from "../../../githubIntegrationNavigation";
 import { GroupInfo } from "../GroupInfo/types";
 import { groupPagePreferences } from "../../groupPagePreferences";
 import { useGroupPagePreferences } from "../../useGroupPagePreferences";
@@ -107,6 +109,13 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
   const queryClient = useQueryClient();
   const preferenceKey = ["user-preference", currentUser?.id];
   const preferenceQuery = useQuery({ queryKey: preferenceKey, queryFn: UserPublicApi.getPreference, enabled: !!currentUser && showPersonalSettings });
+  const personalSettingsReady = !!currentUser && preferenceQuery.isSuccess;
+  const [showGithubPrompt, setShowGithubPrompt] = useState(false);
+  const [githubRevocationPending, setGithubRevocationPending] = useState(false);
+  const githubRevocationKey = currentUser ? `github-revocation-pending:${currentUser.id}` : null;
+  useEffect(() => {
+    setGithubRevocationPending(!!githubRevocationKey && sessionStorage.getItem(githubRevocationKey) === "true");
+  }, [githubRevocationKey]);
   const [showManagerSettings, setShowManagerSettings] = useState(false);
   // 패널이 닫히면 미리보기 값을 마지막 저장값으로 되돌린다.
   const [draft, setDraft] = useState<PersonalSettingsDraft>(() => ({
@@ -159,7 +168,7 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
 
   // 상태 갱신 함수 안에서 부모 상태를 변경하지 않고, 같은 이벤트에서 미리보기를 반영한다.
   const updateDraft = (updater: (current: PersonalSettingsDraft) => PersonalSettingsDraft) => {
-    if (preferenceMutation.isPending || !preferenceQuery.isSuccess) return;
+    if (preferenceMutation.isPending || !personalSettingsReady) return;
     const next = updater(draftRef.current);
     draftRef.current = next;
     setDraft(next);
@@ -182,7 +191,10 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
       usePersonalGithubUsage: usePersonalGithub,
     }),
     onSuccess: (_data, usePersonalGithub) => {
-      queryClient.setQueryData(preferenceKey, { usePersonalGithubUsage: usePersonalGithub });
+      queryClient.setQueryData<GetUserPreferenceResponseDto>(preferenceKey, (current) => current && {
+        ...current,
+        usePersonalGithubUsage: usePersonalGithub,
+      });
       queryClient.removeQueries({
         predicate: (query) => ["repo-branches", "repo-commits", "repo-tree"].includes(String(query.queryKey[0])),
       });
@@ -194,12 +206,69 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
     onError: (error: Error) => {
       toast.error(extractErrorMessage(error));
       discardPersonalSettings(true);
+      if (isAxiosError(error) && error.response?.status === 409) {
+        setShowPersonalSettings(true);
+        void preferenceQuery.refetch().then(({ data }) => {
+          if (data && !data.githubConnected) setShowGithubPrompt(true);
+        });
+      }
     },
   });
+
+  const githubConnection = useMutation({
+    mutationFn: async (enablePersonalUsage: boolean) => {
+      if (!currentUser) return;
+      const url = await UserPublicApi.createGithubAuthorizationUrl();
+      rememberGithubConnection({
+        userId: currentUser.id,
+        returnPath: window.location.pathname + window.location.search + window.location.hash,
+        enablePersonalUsage,
+      });
+      window.location.assign(url);
+    },
+    onError: (error) => toast.error(extractErrorMessage(error)),
+  });
+
+  const githubDisconnection = useMutation({
+    mutationFn: UserPublicApi.disconnectGithubIntegration,
+    onSuccess: (result) => {
+      setGithubRevocationPending(result === "pending");
+      if (githubRevocationKey) {
+        if (result === "pending") sessionStorage.setItem(githubRevocationKey, "true");
+        else sessionStorage.removeItem(githubRevocationKey);
+      }
+      queryClient.setQueryData<GetUserPreferenceResponseDto>(preferenceKey, { usePersonalGithubUsage: false, githubConnected: false });
+      savedSettingsRef.current = { ...savedSettingsRef.current, usePersonalGithub: false };
+      draftRef.current = { ...draftRef.current, usePersonalGithub: false };
+      setDraft(draftRef.current);
+      queryClient.removeQueries({
+        predicate: (query) => ["repo-branches", "repo-commits", "repo-tree"].includes(String(query.queryKey[0])),
+      });
+      if (result === "complete") toast.success("GitHub 계정 연동을 해제했습니다.");
+    },
+    onError: (error) => {
+      toast.error(extractErrorMessage(error));
+      if (isAxiosError(error) && error.response?.data?.data?.code === "GITHUB_MANUAL_REVOCATION_REQUIRED") {
+        setGithubRevocationPending(false);
+        if (githubRevocationKey) sessionStorage.removeItem(githubRevocationKey);
+      }
+      void preferenceQuery.refetch();
+    },
+  });
+
+  const selectPersonalGithub = (value: boolean) => {
+    if (value && !preferenceQuery.data?.githubConnected) {
+      setShowGithubPrompt(true);
+      return;
+    }
+    setShowGithubPrompt(false);
+    updateDraft((current) => ({ ...current, usePersonalGithub: value }));
+  };
+
   useUnsavedChangesBeforeUnload(preferenceMutation.isPending);
   const handleSavePersonalSettings = () => {
     // 로컬 저장은 서버 요청과 독립적이다. GitHub 저장 실패로 듀얼 설정을 되돌리지 않는다.
-    if (preferenceMutation.isPending || !preferenceQuery.isSuccess) return;
+    if (preferenceMutation.isPending || !personalSettingsReady) return;
     groupPagePreferences.update({ dualWindowEnabled: draft.dualWindowEnabled });
     savedSettingsRef.current = { ...savedSettingsRef.current, dualWindowEnabled: draft.dualWindowEnabled };
     onDualWindowEnabledChange(null);
@@ -213,6 +282,7 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
 
   const handleTogglePersonalSettings = () => {
     if (showPersonalSettings) discardPersonalSettings();
+    setShowGithubPrompt(false);
     setShowPersonalSettings((value) => !value);
   };
 
@@ -340,20 +410,42 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
             <p className={styles.statusHint}>변경한 설정은 즉시 임시 적용됩니다. 저장하지 않고 패널을 닫으면 원래 설정으로 돌아갑니다.</p>
             {preferenceQuery.isPending && <p role="status">개인 설정을 불러오는 중입니다.</p>}
             {preferenceQuery.isError && <p role="alert">개인 설정을 불러오지 못했습니다. <button type="button" onClick={() => { void preferenceQuery.refetch(); }}>다시 시도</button></p>}
-            <fieldset disabled={!preferenceQuery.isSuccess || preferenceMutation.isPending} style={{ border: 0, margin: 0, padding: 0 }}>
+            <fieldset disabled={!personalSettingsReady || preferenceMutation.isPending || githubDisconnection.isPending || githubConnection.isPending} style={{ border: 0, margin: 0, padding: 0 }}>
             <SettingToggleRow label="듀얼 윈도우 기능 사용" description="두 개의 창을 나란히 사용할 수 있습니다. 끄면 한 개의 창만 사용합니다." isRightSelected={draft.dualWindowEnabled} {...booleanToggleSides((value) => updateDraft((current) => ({ ...current, dualWindowEnabled: value })))} />
             {/* 그룹 단위가 아니라 전역 설정 — 멤버 마이페이지가 아직 마이그레이션 전이라 임시로 여기 둔다. */}
             <SettingToggleRow
               label="깃허브 API 개인 사용량 사용"
-              description={"조회 제한이 시간당 100회에서 5,000회로 늘어나며, 개인 비공개 저장소도 조회할 수 있습니다. 비공개 저장소의 조회 결과는 백엔드에 캐싱되지 않아, 같은 리소스를 다시 조회해도 API 사용량이 소모될 수 있습니다.\n\n이 개인 설정은 사용자의 모든 그룹에서 동일하게 적용됩니다. 이 설정을 사용하다 비활성화하면, 그로부터 7일 동안 다시 활성화할 수 없습니다."}
+              description={"GitHub 계정의 개인 API 한도를 사용합니다. GitHub App과 회원 모두 접근 권한이 있는 비공개 저장소도 조회할 수 있습니다. 개인 조회 결과는 백엔드에 캐시되지 않습니다. 이 설정을 끄면 7일 동안 다시 켤 수 없습니다."}
               isRightSelected={draft.usePersonalGithub}
-              {...booleanToggleSides((value) => updateDraft((current) => ({ ...current, usePersonalGithub: value })))}
+              {...booleanToggleSides(selectPersonalGithub)}
             />
+            <div className={styles.settingRow} role="group" aria-label="GitHub 계정 연동">
+              <span className={styles.settingLabel}>GitHub 계정 연동</span>
+              {preferenceQuery.data?.githubConnected ? (
+                <button type="button" className={`${styles.settingAction} ${styles.cancelButton}`} onClick={() => {
+                  if (window.confirm("GitHub 계정 연동을 해제하시겠습니까? 개인 사용량이 켜져 있으면 함께 꺼집니다.")) githubDisconnection.mutate();
+                }}>연동 해제</button>
+              ) : githubRevocationPending ? (
+                <button type="button" className={`${styles.settingAction} ${styles.cancelButton}`} onClick={() => githubDisconnection.mutate()}>회수 상태 확인</button>
+              ) : !showGithubPrompt && (
+                <button type="button" className={`${styles.settingAction} ${styles.saveButton}`} onClick={() => githubConnection.mutate(false)}>연동하기</button>
+              )}
+            </div>
+            {!preferenceQuery.data?.githubConnected && githubRevocationPending && (
+              <p className={styles.statusHint} role="status">SIGHT 연동을 해제했습니다. GitHub 권한 회수가 진행 중입니다.</p>
+            )}
+            {showGithubPrompt && (
+              <div role="group" aria-label="GitHub 계정 연결 안내">
+                <p>개인 GitHub 사용량을 쓰려면 계정을 연결해야 합니다. 지금 연결할까요?</p>
+                <button type="button" className={styles.saveButton} disabled={githubConnection.isPending} onClick={() => githubConnection.mutate(true)}>GitHub 연결하고 켜기</button>
+                <button type="button" className={styles.cancelButton} disabled={githubConnection.isPending} onClick={() => setShowGithubPrompt(false)}>취소</button>
+              </div>
+            )}
             {/* 취소/저장 버튼은 그룹 정보 변경 패널(GroupInfoEditor)과 같은 .footer/.cancelButton/.saveButton 스타일을 그대로 쓴다. */}
             </fieldset>
             <div className={styles.footer}>
               <button type="button" className={styles.cancelButton} onClick={handleCancelPersonalSettings}>취소</button>
-              <button type="button" className={styles.saveButton} disabled={preferenceMutation.isPending || !preferenceQuery.isSuccess} onClick={handleSavePersonalSettings}>저장</button>
+              <button type="button" className={styles.saveButton} disabled={preferenceMutation.isPending || !personalSettingsReady} onClick={handleSavePersonalSettings}>저장</button>
             </div>
           </div>
         </div>

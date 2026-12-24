@@ -19,6 +19,10 @@ const KANBAN_COVER_DEMO_SVG = readFileSync(path.join(ASSETS_DIR, "kanban-cover-d
 // 개발 탭에서 런타임에 토글할 수 있게 let로 둔다.
 let mockManager = process.env.MOCK_MANAGER !== "false";
 let usePersonalGithubUsage = false;
+let githubConnected = false;
+let githubApprovalState: string | null = null;
+let githubDisabledAt: number | null = null;
+const GITHUB_REENABLE_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
 
 class MockRequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -182,11 +186,34 @@ export function mockApi(): Plugin {
           if (typeof input.manager === "boolean") mockManager = input.manager;
           sendJson(response, 204, undefined);
         } else if (request.method === "GET" && route === "/users/@me/preference") {
-          sendJson(response, 200, { usePersonalGithubUsage });
+          sendJson(response, 200, { usePersonalGithubUsage, githubConnected });
         } else if (request.method === "PATCH" && route === "/users/@me/preference") {
           const input = body && typeof body === "object" ? body as { usePersonalGithubUsage?: unknown } : {};
           if (typeof input.usePersonalGithubUsage !== "boolean") { sendJson(response, 400, { message: "개인 사용량 설정을 확인해 주세요." }); return; }
+          if (input.usePersonalGithubUsage && !githubConnected) { sendJson(response, 409, { message: "GitHub 계정을 먼저 연동해 주세요." }); return; }
+          if (input.usePersonalGithubUsage && !usePersonalGithubUsage && githubDisabledAt !== null && Date.now() - githubDisabledAt < GITHUB_REENABLE_DELAY_MS) {
+            sendJson(response, 400, { message: "개인 GitHub API 사용을 다시 켜려면 비활성화 후 7일이 지나야 합니다." }); return;
+          }
+          if (usePersonalGithubUsage && !input.usePersonalGithubUsage) githubDisabledAt = Date.now();
           usePersonalGithubUsage = input.usePersonalGithubUsage;
+          sendJson(response, 204, undefined);
+        } else if (request.method === "POST" && route === "/users/@me/github-integration/issue-url") {
+          if (githubConnected) { sendJson(response, 409, { message: "이미 연결된 GitHub 계정입니다." }); return; }
+          githubApprovalState = crypto.randomUUID();
+          sendJson(response, 200, { url: `${API_PREFIX}/users/@me/github-integration/callback?state=${githubApprovalState}` });
+        } else if (request.method === "GET" && route === "/users/@me/github-integration/callback") {
+          if (!githubApprovalState || url.searchParams.get("state") !== githubApprovalState) {
+            sendJson(response, 400, { message: "유효하지 않은 GitHub 계정 연동 요청입니다." }); return;
+          }
+          githubApprovalState = null;
+          githubConnected = true;
+          response.writeHead(302, { Location: "/member/integrate-github?result=connected", "Cache-Control": "no-store" });
+          response.end();
+        } else if (request.method === "DELETE" && route === "/users/@me/github-integration") {
+          if (usePersonalGithubUsage) githubDisabledAt = Date.now();
+          usePersonalGithubUsage = false;
+          githubConnected = false;
+          githubApprovalState = null;
           sendJson(response, 204, undefined);
         } else if (request.method === "GET" && route === "/users/@me") {
           sendJson(response, 200, currentUser(mockManager));
