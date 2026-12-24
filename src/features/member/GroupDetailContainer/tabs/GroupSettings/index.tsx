@@ -415,7 +415,7 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
             {/* 그룹 단위가 아니라 전역 설정 — 멤버 마이페이지가 아직 마이그레이션 전이라 임시로 여기 둔다. */}
             <SettingToggleRow
               label="깃허브 API 개인 사용량 사용"
-              description={"GitHub 계정의 개인 API 한도를 사용합니다. GitHub App과 회원 모두 접근 권한이 있는 비공개 저장소도 조회할 수 있습니다. 개인 조회 결과는 백엔드에 캐시되지 않습니다. 이 설정을 끄면 7일 동안 다시 켤 수 없습니다."}
+              description={"GitHub 계정의 개인 API 한도를 사용합니다. 연결한 GitHub 계정이 접근할 수 있는 비공개 저장소도 조회할 수 있습니다. 단체(organization)의 비공개 저장소는 해당 단체가 OAuth 앱 접근을 승인해야 조회됩니다. 개인 조회 결과는 백엔드에 캐시되지 않습니다. 이 설정을 끄면 7일 동안 다시 켤 수 없습니다."}
               isRightSelected={draft.usePersonalGithub}
               {...booleanToggleSides(selectPersonalGithub)}
             />
