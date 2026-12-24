@@ -4,10 +4,11 @@ import { useGroupAction } from "../../../../../hooks/group/useGroupAction";
 import { useUnsavedChangesBeforeUnload } from "../../../../../hooks/browser/useUnsavedChangesBeforeUnload";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "../../../../../hooks/user/useCurrentUser";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "react-toastify";
-import { BookOpen, Circle, CircleHelp, LogOut, RefreshCw, Settings2, ShieldAlert, SquarePen, X } from "lucide-react";
+import { BookOpen, Circle, CircleHelp, LogOut, RefreshCw, Settings2, ShieldAlert, SquarePen, Undo2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import AppTooltip from "../../../../../components/AppTooltip";
@@ -33,28 +34,18 @@ type Props = {
   onStartEdit: () => void;
   onCloseEdit: () => void;
   onSave: (changes: EditableGroupInfo) => void;
-  // 실제 싱글/듀얼 강제는 WindowLayer가 하는 전역 설정이라, 이 컴포넌트는 값과 변경 요청만
-  // 받는다(공통 조상인 GroupDetailContainer가 들고 있다).
-  dualWindowEnabled: boolean;
-  onDualWindowEnabledChange: (value: boolean | null) => void;
-  // Dashboard가 들고 있는 "탭 전환 confirm 포인터"에 자신의 확인 함수를 등록/해제한다 —
-  // 개인설정에 저장 안 한 변경이 있는 동안 등록해두면, 탭 아이콘을 눌렀을 때 Dashboard의
-  // 공용 탭 전환 핸들러가 이 함수부터 실행해서 확인을 받는다. 저장 안 한 변경이 없거나
-  // 저장 버튼을 누르면 null로 바꿔 해제한다.
-  onUnsavedPersonalSettingsGuardChange: (confirmLeave: (() => boolean) | null) => void;
-  // GroupInfoEditor(그룹 정보 변경 패널)가 같은 메커니즘으로 쓸 수 있게 그대로 통과시켜준다 —
-  // 이 컴포넌트 자신은 그 안의 draft를 몰라도 된다.
+  // Dashboard가 들고 있는 "탭 전환 confirm 포인터"에 GroupInfoEditor(그룹 정보 변경 패널)가
+  // 확인 함수를 등록할 수 있게 그대로 통과시켜준다 — 이 컴포넌트 자신은 그 안의 draft를 몰라도 된다.
   onUnsavedGroupInfoGuardChange: (confirmLeave: (() => boolean) | null) => void;
 };
 
 type ToggleSide = { icon: LucideIcon; tooltip: string; onSelect: () => void };
 
 // 개인설정 펼침 안의 "라벨 + 좌우 슬라이드 토글" 한 줄 — GroupInfoEditor의 "참여 신청"과 같은
-// .toggle 마크업을 재사용한다. 옵션 글자 수가 제각각이라 토글 너비가 들쭉날쭉해지는 문제가
-// 있었어서, 버튼 안에는 아이콘 하나만 두고 설명은 툴팁으로 옮겼다 — 아이콘은 크기가 고정이라
-// 좌우 폭이 항상 같다. isRightSelected/onSelect는 호출부가 쥐고 있는 draft 상태를 그대로
-// 받아 보여주기만 한다 — 실제 저장은 "저장" 버튼이 한다.
-function SettingToggleRow({ label, description, isRightSelected, left, right }: { label: string; description: string; isRightSelected: boolean; left: ToggleSide; right: ToggleSide }) {
+// .toggle 마크업을 재사용한다. 버튼 안에는 크기가 고정된 아이콘 하나만 두고 설명은 툴팁에 둬서
+// 좌우 폭이 항상 같다. 토글을 누르면 호출부가 바로 저장하고, action에는 되돌리기 같은 보조
+// 버튼을 넣는다.
+function SettingToggleRow({ label, description, isRightSelected, left, right, disabled = false, action }: { label: string; description: string; isRightSelected: boolean; left: ToggleSide; right: ToggleSide; disabled?: boolean; action?: ReactNode }) {
   const [showDescription, setShowDescription] = useState(false);
   return (
     <AppTooltip content={description} placement="right" open={showDescription}>
@@ -69,17 +60,20 @@ function SettingToggleRow({ label, description, isRightSelected, left, right }: 
         >
           {label} <CircleHelp className={styles.settingHelpIcon} size={14} aria-hidden="true" />
         </span>
-        <div className={`${styles.toggle} ${styles.settingToggle}`} role="group" aria-label={label} data-right-selected={isRightSelected}>
-          <AppTooltip content={left.tooltip} placement="top">
-            <button type="button" className={!isRightSelected ? styles.selected : undefined} aria-pressed={!isRightSelected} onClick={left.onSelect}>
-              <left.icon size={16} />
-            </button>
-          </AppTooltip>
-          <AppTooltip content={right.tooltip} placement="top">
-            <button type="button" className={isRightSelected ? styles.selected : undefined} aria-pressed={isRightSelected} onClick={right.onSelect}>
-              <right.icon size={16} />
-            </button>
-          </AppTooltip>
+        <div className={styles.settingControls}>
+          <div className={`${styles.toggle} ${styles.settingToggle}`} role="group" aria-label={label} data-right-selected={isRightSelected}>
+            <AppTooltip content={left.tooltip} placement="top">
+              <button type="button" className={!isRightSelected ? styles.selected : undefined} aria-pressed={!isRightSelected} disabled={disabled} onClick={left.onSelect}>
+                <left.icon size={16} />
+              </button>
+            </AppTooltip>
+            <AppTooltip content={right.tooltip} placement="top">
+              <button type="button" className={isRightSelected ? styles.selected : undefined} aria-pressed={isRightSelected} disabled={disabled} onClick={right.onSelect}>
+                <right.icon size={16} />
+              </button>
+            </AppTooltip>
+          </div>
+          {action}
         </div>
       </div>
     </AppTooltip>
@@ -94,13 +88,7 @@ function booleanToggleSides(onChange: (value: boolean) => void, onTooltip = "사
   };
 }
 
-// 토글은 즉시 미리보기로 적용한다. 확정 시 듀얼 설정은 로컬, GitHub 설정은 서버에 저장한다.
-type PersonalSettingsDraft = {
-  dualWindowEnabled: boolean;
-  usePersonalGithub: boolean;
-};
-
-export default function GroupSettings({ onStartTutorial, entryRequest, info, isManager, isLeader, isEditing, titleDraft, onStartEdit, onCloseEdit, onSave, dualWindowEnabled, onDualWindowEnabledChange, onUnsavedPersonalSettingsGuardChange, onUnsavedGroupInfoGuardChange }: Props) {
+export default function GroupSettings({ onStartTutorial, entryRequest, info, isManager, isLeader, isEditing, titleDraft, onStartEdit, onCloseEdit, onSave, onUnsavedGroupInfoGuardChange }: Props) {
   const preferences = useGroupPagePreferences();
   const action = useGroupAction(info.id);
   const [showStatus, setShowStatus] = useState(false);
@@ -117,73 +105,31 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
     setGithubRevocationPending(!!githubRevocationKey && sessionStorage.getItem(githubRevocationKey) === "true");
   }, [githubRevocationKey]);
   const [showManagerSettings, setShowManagerSettings] = useState(false);
-  // 패널이 닫히면 미리보기 값을 마지막 저장값으로 되돌린다.
-  const [draft, setDraft] = useState<PersonalSettingsDraft>(() => ({
-    dualWindowEnabled,
-    usePersonalGithub: false,
-  }));
-  // 마지막으로 저장에 성공한 값 — 저장이 실패하거나 저장 없이 패널/탭을 나가면 이 값으로
-  // 되돌린다.
-  const savedSettingsRef = useRef(draft);
-  const draftRef = useRef(draft);
-  const previewActiveRef = useRef(false);
+
+  // 듀얼 윈도우는 누르는 즉시 로컬에 저장한다. 직전 값은 탭을 닫으면 사라지는 sessionStorage에
+  // 회원별로 보관하고, 되돌리기는 한 번만 할 수 있다.
+  const dualWindowUndoKey = currentUser ? `group-dual-window-undo:${currentUser.id}` : null;
+  const [dualWindowUndoValue, setDualWindowUndoValue] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!preferenceQuery.data || previewActiveRef.current) return;
-    const saved = { ...savedSettingsRef.current, usePersonalGithub: preferenceQuery.data.usePersonalGithubUsage };
-    savedSettingsRef.current = saved;
-    draftRef.current = saved;
-    setDraft(saved);
-  }, [preferenceQuery.data]);
-  const personalSettingsGuardChangeRef = useRef(onUnsavedPersonalSettingsGuardChange);
-  personalSettingsGuardChangeRef.current = onUnsavedPersonalSettingsGuardChange;
-  const applyPersonalSettings = useCallback((settings: PersonalSettingsDraft) => {
-    onDualWindowEnabledChange(settings.dualWindowEnabled);
-  }, [onDualWindowEnabledChange]);
+    const stored = dualWindowUndoKey ? sessionStorage.getItem(dualWindowUndoKey) : null;
+    setDualWindowUndoValue(stored === null ? null : stored === "true");
+  }, [dualWindowUndoKey]);
 
-  useEffect(() => () => {
-    // 탭 변경 이외의 경로로 언마운트되어도 임시 설정을 남기지 않는다.
-    onDualWindowEnabledChange(null);
-    personalSettingsGuardChangeRef.current(null);
-  }, [onDualWindowEnabledChange]);
-
-  useEffect(() => {
-    if (showPersonalSettings || previewActiveRef.current) return;
-    const saved = { ...savedSettingsRef.current, dualWindowEnabled: preferences.dualWindowEnabled };
-    savedSettingsRef.current = saved;
-    draftRef.current = saved;
-    setDraft(saved);
-  }, [preferences.dualWindowEnabled, showPersonalSettings]);
-
-  const discardPersonalSettings = (force = false) => {
-    // 이미 저장을 누른 값은 응답 대기 중 패널을 다시 닫아도 유지한다.
-    if (!force && !previewActiveRef.current && preferenceMutation.isPending) return;
-    const saved = { ...savedSettingsRef.current, dualWindowEnabled: groupPagePreferences.getSnapshot().dualWindowEnabled };
-    savedSettingsRef.current = saved;
-    draftRef.current = saved;
-    setDraft(saved);
-    previewActiveRef.current = false;
-    onDualWindowEnabledChange(null);
-    onUnsavedPersonalSettingsGuardChange(null);
+  const selectDualWindow = (value: boolean) => {
+    const current = preferences.dualWindowEnabled;
+    if (value === current) return;
+    if (dualWindowUndoKey) {
+      sessionStorage.setItem(dualWindowUndoKey, String(current));
+      setDualWindowUndoValue(current);
+    }
+    groupPagePreferences.update({ dualWindowEnabled: value });
   };
 
-  // 상태 갱신 함수 안에서 부모 상태를 변경하지 않고, 같은 이벤트에서 미리보기를 반영한다.
-  const updateDraft = (updater: (current: PersonalSettingsDraft) => PersonalSettingsDraft) => {
-    if (preferenceMutation.isPending || !personalSettingsReady) return;
-    const next = updater(draftRef.current);
-    draftRef.current = next;
-    setDraft(next);
-    applyPersonalSettings(next);
-    previewActiveRef.current = true;
-    onUnsavedPersonalSettingsGuardChange(() => {
-      discardPersonalSettings();
-      setShowPersonalSettings(false);
-      return true;
-    });
-  };
-
-  const handleCancelPersonalSettings = () => {
-    discardPersonalSettings();
-    setShowPersonalSettings(false);
+  const undoDualWindow = () => {
+    if (dualWindowUndoValue === null) return;
+    groupPagePreferences.update({ dualWindowEnabled: dualWindowUndoValue });
+    if (dualWindowUndoKey) sessionStorage.removeItem(dualWindowUndoKey);
+    setDualWindowUndoValue(null);
   };
 
   const preferenceMutation = useMutation({
@@ -198,20 +144,14 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
       queryClient.removeQueries({
         predicate: (query) => ["repo-branches", "repo-commits", "repo-tree"].includes(String(query.queryKey[0])),
       });
-      const saved = { dualWindowEnabled: groupPagePreferences.getSnapshot().dualWindowEnabled, usePersonalGithub };
-      savedSettingsRef.current = saved;
-      draftRef.current = saved;
-      setDraft(saved);
+      toast.success(usePersonalGithub ? "개인 사용량을 켰습니다." : "개인 사용량을 껐습니다. 7일 동안 다시 켤 수 없습니다.");
     },
+    // 토글은 서버 값을 그대로 보여주므로, 실패하면 요청 전 값으로 돌아간다.
     onError: (error: Error) => {
       toast.error(extractErrorMessage(error));
-      discardPersonalSettings(true);
-      if (isAxiosError(error) && error.response?.status === 409) {
-        setShowPersonalSettings(true);
-        void preferenceQuery.refetch().then(({ data }) => {
-          if (data && !data.githubConnected) setShowGithubPrompt(true);
-        });
-      }
+      void preferenceQuery.refetch().then(({ data }) => {
+        if (isAxiosError(error) && error.response?.status === 409 && data && !data.githubConnected) setShowGithubPrompt(true);
+      });
     },
   });
 
@@ -238,9 +178,6 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
         else sessionStorage.removeItem(githubRevocationKey);
       }
       queryClient.setQueryData<GetUserPreferenceResponseDto>(preferenceKey, { usePersonalGithubUsage: false, githubConnected: false });
-      savedSettingsRef.current = { ...savedSettingsRef.current, usePersonalGithub: false };
-      draftRef.current = { ...draftRef.current, usePersonalGithub: false };
-      setDraft(draftRef.current);
       queryClient.removeQueries({
         predicate: (query) => ["repo-branches", "repo-commits", "repo-tree"].includes(String(query.queryKey[0])),
       });
@@ -256,32 +193,30 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
     },
   });
 
+  // 요청 중에는 요청한 값을, 그 외에는 서버 값을 보여준다.
+  const usePersonalGithub = preferenceMutation.isPending
+    ? preferenceMutation.variables
+    : !!preferenceQuery.data?.usePersonalGithubUsage;
+
+  // 켜기는 바로 저장한다. 끄면 7일 동안 다시 켤 수 없으므로 확인을 받은 뒤 저장한다.
   const selectPersonalGithub = (value: boolean) => {
+    if (preferenceMutation.isPending || !personalSettingsReady) return;
+    if (value === usePersonalGithub) {
+      setShowGithubPrompt(false);
+      return;
+    }
     if (value && !preferenceQuery.data?.githubConnected) {
       setShowGithubPrompt(true);
       return;
     }
+    if (!value && !window.confirm("개인 사용량을 끄면 7일 동안 다시 켤 수 없습니다. 끄시겠습니까?")) return;
     setShowGithubPrompt(false);
-    updateDraft((current) => ({ ...current, usePersonalGithub: value }));
+    preferenceMutation.mutate(value);
   };
 
   useUnsavedChangesBeforeUnload(preferenceMutation.isPending);
-  const handleSavePersonalSettings = () => {
-    // 로컬 저장은 서버 요청과 독립적이다. GitHub 저장 실패로 듀얼 설정을 되돌리지 않는다.
-    if (preferenceMutation.isPending || !personalSettingsReady) return;
-    groupPagePreferences.update({ dualWindowEnabled: draft.dualWindowEnabled });
-    savedSettingsRef.current = { ...savedSettingsRef.current, dualWindowEnabled: draft.dualWindowEnabled };
-    onDualWindowEnabledChange(null);
-    previewActiveRef.current = false;
-    onUnsavedPersonalSettingsGuardChange(null);
-    if (draft.usePersonalGithub !== savedSettingsRef.current.usePersonalGithub) {
-      preferenceMutation.mutate(draft.usePersonalGithub);
-    }
-    setShowPersonalSettings(false);
-  };
 
   const handleTogglePersonalSettings = () => {
-    if (showPersonalSettings) discardPersonalSettings();
     setShowGithubPrompt(false);
     setShowPersonalSettings((value) => !value);
   };
@@ -299,7 +234,8 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
       window.alert("중단되거나 종료된 그룹의 정보는 변경할 수 없습니다.");
       return;
     }
-    if (showPersonalSettings) handleCancelPersonalSettings();
+    setShowPersonalSettings(false);
+    setShowGithubPrompt(false);
     onStartEdit();
   };
 
@@ -407,16 +343,32 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
         <button type="button" className={styles.menuButton} onClick={handleTogglePersonalSettings} aria-expanded={showPersonalSettings}><Settings2 size={20} aria-hidden="true" />개인 설정</button>
         <div className={styles.statusActions} data-open={showPersonalSettings} aria-hidden={!showPersonalSettings}>
           <div className={styles.statusActionContent}>
-            <p className={styles.statusHint}>변경한 설정은 즉시 임시 적용됩니다. 저장하지 않고 패널을 닫으면 원래 설정으로 돌아갑니다.</p>
+            <p className={styles.statusHint}>변경한 설정은 바로 저장됩니다.</p>
+            <SettingToggleRow
+              label="듀얼 윈도우 기능 사용"
+              description="두 개의 창을 나란히 사용할 수 있습니다. 끄면 한 개의 창만 사용합니다."
+              isRightSelected={preferences.dualWindowEnabled}
+              {...booleanToggleSides(selectDualWindow)}
+              // 비활성 버튼은 포인터 이벤트를 받지 않아 툴팁 기준점을 span으로 둔다.
+              action={
+                <AppTooltip content={dualWindowUndoValue === null ? "되돌릴 변경이 없습니다." : "직전 설정으로 되돌리기"} placement="top">
+                  <span className={styles.undoAnchor}>
+                    <button type="button" className={styles.undoButton} aria-label="되돌리기" disabled={dualWindowUndoValue === null} onClick={undoDualWindow}>
+                      <Undo2 size={16} aria-hidden="true" />
+                    </button>
+                  </span>
+                </AppTooltip>
+              }
+            />
             {preferenceQuery.isPending && <p role="status">개인 설정을 불러오는 중입니다.</p>}
             {preferenceQuery.isError && <p role="alert">개인 설정을 불러오지 못했습니다. <button type="button" onClick={() => { void preferenceQuery.refetch(); }}>다시 시도</button></p>}
-            <fieldset disabled={!personalSettingsReady || preferenceMutation.isPending || githubDisconnection.isPending || githubConnection.isPending} style={{ border: 0, margin: 0, padding: 0 }}>
-            <SettingToggleRow label="듀얼 윈도우 기능 사용" description="두 개의 창을 나란히 사용할 수 있습니다. 끄면 한 개의 창만 사용합니다." isRightSelected={draft.dualWindowEnabled} {...booleanToggleSides((value) => updateDraft((current) => ({ ...current, dualWindowEnabled: value })))} />
+            <fieldset disabled={!personalSettingsReady || githubDisconnection.isPending || githubConnection.isPending} style={{ border: 0, margin: 0, padding: 0 }}>
             {/* 그룹 단위가 아니라 전역 설정 — 멤버 마이페이지가 아직 마이그레이션 전이라 임시로 여기 둔다. */}
             <SettingToggleRow
               label="깃허브 API 개인 사용량 사용"
               description={"GitHub 계정의 개인 API 한도를 사용합니다. 연결한 GitHub 계정이 접근할 수 있는 비공개 저장소도 조회할 수 있습니다. 단체(organization)의 비공개 저장소는 해당 단체가 OAuth 앱 접근을 승인해야 조회됩니다. 개인 조회 결과는 백엔드에 캐시되지 않습니다. 이 설정을 끄면 7일 동안 다시 켤 수 없습니다."}
-              isRightSelected={draft.usePersonalGithub}
+              isRightSelected={usePersonalGithub}
+              disabled={preferenceMutation.isPending}
               {...booleanToggleSides(selectPersonalGithub)}
             />
             <div className={styles.settingRow} role="group" aria-label="GitHub 계정 연동">
@@ -441,12 +393,7 @@ export default function GroupSettings({ onStartTutorial, entryRequest, info, isM
                 <button type="button" className={styles.cancelButton} disabled={githubConnection.isPending} onClick={() => setShowGithubPrompt(false)}>취소</button>
               </div>
             )}
-            {/* 취소/저장 버튼은 그룹 정보 변경 패널(GroupInfoEditor)과 같은 .footer/.cancelButton/.saveButton 스타일을 그대로 쓴다. */}
             </fieldset>
-            <div className={styles.footer}>
-              <button type="button" className={styles.cancelButton} onClick={handleCancelPersonalSettings}>취소</button>
-              <button type="button" className={styles.saveButton} disabled={preferenceMutation.isPending || !personalSettingsReady} onClick={handleSavePersonalSettings}>저장</button>
-            </div>
           </div>
         </div>
         {isManager && <>

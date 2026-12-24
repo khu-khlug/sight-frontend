@@ -133,7 +133,7 @@ type: frontend
 - 그룹 정보 변경에서 운영진이 아니면 유형을 `STUDY`·`PROJECT`·`DOCUMENTATION`만 고를 수 있다. `MANAGER_ONLY` 공개 범위는 운영진이면서 유형이 `MANAGE`일 때만 고를 수 있다.
 - 포트폴리오 발행 응답은 `isPublished`로 읽는다.
 - 활동보고 수정은 그룹장만, 취소는 그룹장 또는 운영진만 할 수 있다. 접수 마감(`schedule.endAt`) 정각부터 수정·취소 버튼을 숨긴다.
-- GitHub 개인 사용량을 끈 뒤 7일이 지나기 전에는 다시 켤 수 없다고 안내한다.
+- GitHub 개인 사용량을 끈 뒤 7일이 지나기 전에는 다시 켤 수 없다고 안내한다. 개인 설정 패널의 저장 방식은 [그룹 개인 설정 즉시 반영](group-personal-settings-instant-apply.md)을 따른다.
 
 ### 저장소 탭
 

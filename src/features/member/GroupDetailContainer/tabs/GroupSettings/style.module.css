@@ -146,6 +146,45 @@ button.menuButton:focus-visible,
   color: var(--chakra-colors-gray-400);
 }
 
+/* 토글과 되돌리기 같은 보조 버튼을 우측에 붙여 한 묶음으로 둔다. */
+.settingControls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.undoAnchor {
+  display: inline-flex;
+}
+
+.undoButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--chakra-colors-gray-600);
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.undoButton:hover:not(:disabled) {
+  color: var(--chakra-colors-gray-900);
+  background-color: var(--chakra-colors-blackAlpha-100, rgba(0, 0, 0, 0.06));
+}
+
+.undoButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.undoButton:focus-visible {
+  outline: 2px solid var(--main-color);
+  outline-offset: 2px;
+}
+
 .settingAction {
   flex: none;
   min-height: 28px;

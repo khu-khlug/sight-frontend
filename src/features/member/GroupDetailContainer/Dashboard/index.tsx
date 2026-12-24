@@ -51,10 +51,6 @@ type Props = {
   onOpenFile: (content: FileWindowContent) => void;
   onOpenRecord: (groupId: string, recordId: string) => void;
   onOpenCard: (cardId: string, recordId?: string | null) => void;
-  // GroupSettings(개인설정 탭)에 그대로 전달한다 — 실제 싱글/듀얼 강제는 WindowLayer가 하고,
-  // 여기서는 그 설정의 공통 조상으로서 체크박스 상태만 전달한다.
-  dualWindowEnabled: boolean;
-  onDualWindowEnabledChange: (value: boolean | null) => void;
 };
 
 /*
@@ -78,8 +74,6 @@ export default function Dashboard({
   onOpenFile,
   onOpenRecord,
   onOpenCard,
-  dualWindowEnabled,
-  onDualWindowEnabledChange,
 }: Props) {
   const isExpanded = activeId !== null;
   const [showTutorial, setShowTutorial] = useState(false);
@@ -145,17 +139,13 @@ export default function Dashboard({
     input.style.height = `${input.scrollHeight}px`;
   }, [draftGroupTitle, isEditingGroupInfo, showContent]);
 
-  // GroupSettings의 개인설정/그룹 정보 변경 패널이 저장 안 한 변경이 있는 동안 각자 자신의
-  // 확인 함수를 여기 걸어둔다(onUnsavedPersonalSettingsGuardChange/onUnsavedGroupInfoGuardChange)
-  // — 탭을 누르는 모든 경로가 결국 이 handleTabChange 하나를 거치므로, 여기서 한 번만 확인하면
-  // 어떤 탭 아이콘을 눌러도 같이 걸린다. 포인터가 걸려 있는데 확인 함수가 false(취소)를
-  // 돌려주면 탭을 바꾸지 않고 그대로 반환한다. 두 패널은 메뉴/에디터 화면이 서로 번갈아 보이는
-  // 사이라 실질적으로 동시에 dirty일 일은 없지만, 각자 포인터를 따로 둬서 서로 간섭하지 않는다.
-  const pendingPersonalSettingsLeaveConfirmRef = useRef<(() => boolean) | null>(null);
+  // 그룹 정보 변경 패널은 저장 안 한 변경이 있는 동안 자신의 확인 함수를 여기 걸어둔다
+  // (onUnsavedGroupInfoGuardChange) — 탭을 누르는 모든 경로가 결국 이 handleTabChange 하나를
+  // 거치므로, 여기서 한 번만 확인하면 어떤 탭 아이콘을 눌러도 같이 걸린다. 확인 함수가
+  // false(취소)를 돌려주면 탭을 바꾸지 않고 그대로 반환한다.
   const pendingGroupInfoLeaveConfirmRef = useRef<(() => boolean) | null>(null);
 
   const handleTabChange = (id: string | null) => {
-    if (pendingPersonalSettingsLeaveConfirmRef.current && !pendingPersonalSettingsLeaveConfirmRef.current()) return;
     if (pendingGroupInfoLeaveConfirmRef.current && !pendingGroupInfoLeaveConfirmRef.current()) return;
     setIsEditingGroupInfo(false);
     setSettingsEntryRequest(null);
@@ -163,7 +153,6 @@ export default function Dashboard({
   };
 
   const handleSettingsBadge = (target: SettingsEntryRequest["target"]) => {
-    if (pendingPersonalSettingsLeaveConfirmRef.current && !pendingPersonalSettingsLeaveConfirmRef.current()) return;
     if (pendingGroupInfoLeaveConfirmRef.current && !pendingGroupInfoLeaveConfirmRef.current()) return;
     setIsEditingGroupInfo(false);
     setSettingsEntryRequest({ id: ++settingsEntryIdRef.current, target });
@@ -290,9 +279,6 @@ export default function Dashboard({
                     onStartEdit={handleStartGroupInfoEdit}
                     onCloseEdit={() => setIsEditingGroupInfo(false)}
                     onSave={() => undefined}
-                    dualWindowEnabled={dualWindowEnabled}
-                    onDualWindowEnabledChange={onDualWindowEnabledChange}
-                    onUnsavedPersonalSettingsGuardChange={(confirmLeave) => { pendingPersonalSettingsLeaveConfirmRef.current = confirmLeave; }}
                     onUnsavedGroupInfoGuardChange={(confirmLeave) => { pendingGroupInfoLeaveConfirmRef.current = confirmLeave; }}
                   />
                 ) : (

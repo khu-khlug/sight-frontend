@@ -170,8 +170,7 @@ function GroupDetailPage({ groupId }: { groupId: string }) {
     setWindowCoverage((previous) => previous?.side === next?.side && previous?.widthPx === next?.widthPx ? previous : next);
   }, []);
   const preferences = useGroupPagePreferences();
-  const [dualWindowPreview, setDualWindowPreview] = useState<boolean | null>(null);
-  const dualWindowEnabled = dualWindowPreview ?? preferences.dualWindowEnabled;
+  const dualWindowEnabled = preferences.dualWindowEnabled;
   const handleSplitRatioCommit = useCallback((splitRatio: number) => {
     groupPagePreferences.update({ splitRatio });
   }, []);
@@ -495,8 +494,6 @@ function GroupDetailPage({ groupId }: { groupId: string }) {
             onOpenFile={handleOpenFile}
             onOpenRecord={handleOpenRecord}
             onOpenCard={handleCardClick}
-            dualWindowEnabled={dualWindowEnabled}
-            onDualWindowEnabledChange={setDualWindowPreview}
           />
         </div>
         <WindowLayer
