@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Box, Heading, Stack, Text } from "@chakra-ui/react";
 import { Link, useSearchParams } from "react-router-dom";
 import { UserPublicApi } from "../../../api/public/user";
+import Button from "../../../components/Button";
+import Container from "../../../components/Container";
 import { takeGithubConnectionIntent } from "../../../features/member/githubIntegrationNavigation";
 import { useCurrentUser } from "../../../hooks/user/useCurrentUser";
 import SimpleLogoLayout from "../../../layouts/SimpleLogoLayout";
@@ -46,11 +49,19 @@ export default function IntegrateGithubPage() {
 
   return (
     <SimpleLogoLayout>
-      <main>
-        <h1>GitHub 계정 연동</h1>
-        <p role="status">{message}</p>
-        <Link to={returnPath}>{returnPath === "/" ? "홈으로 돌아가기" : "그룹으로 돌아가기"}</Link>
-      </main>
+      <Box as="main" maxW="480px" mx="auto" px="4" pb="8">
+        <Container>
+          <Stack gap="4" align="center" textAlign="center">
+            <Heading as="h1" size="xl">GitHub 계정 연동</Heading>
+            <Text role="status">{message}</Text>
+            <Button asChild>
+              <Link to={returnPath}>
+                {returnPath === "/" ? "홈으로 돌아가기" : "그룹으로 돌아가기"}
+              </Link>
+            </Button>
+          </Stack>
+        </Container>
+      </Box>
     </SimpleLogoLayout>
   );
 }
